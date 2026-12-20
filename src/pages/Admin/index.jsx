@@ -36,6 +36,7 @@ const STATUS_LABEL = {
   cancelled: "Cancelado",
 };
 
+
 export default function Admin() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("agenda"); // 'agenda' | 'bloqueios'
@@ -48,10 +49,45 @@ export default function Admin() {
   const [blocks, setBlocks] = useState([]);
   const [loadingBlocks, setLoadingBlocks] = useState(false);
   const [blockDate, setBlockDate] = useState("");
+  const [isFullDay, setIsFullDay] = useState(true);        // <-- faltou esta linha!
+  const [selectedTimes, setSelectedTimes] = useState([]);  // <-- e garanta que esta também está!
   const [blockReason, setBlockReason] = useState("");
   const [savingBlock, setSavingBlock] = useState(false);
 
   const [error, setError] = useState("");
+
+  const TIME_SLOTS = [
+    "08:00", "09:00", "10:00", "11:00",
+    "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00",
+  ];
+
+  const MORNING_SLOTS = ["08:00", "09:00", "10:00", "11:00"];
+  const AFTERNOON_SLOTS = ["13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
+
+  function toggleTime(slot) {
+    setIsFullDay(false);
+    setSelectedTimes((prev) =>
+      prev.includes(slot) ? prev.filter((t) => t !== slot) : [...prev, slot]
+    );
+  }
+
+  function selectPeriod(periodSlots) {
+    setIsFullDay(false);
+    setSelectedTimes((prev) => {
+      const allSelected = periodSlots.every((slot) => prev.includes(slot));
+      if (allSelected) {
+        // Se já estiverem todos marcados, desmarca o turno
+        return prev.filter((t) => !periodSlots.includes(t));
+      }
+      // Marca todos do turno sem duplicar
+      return [...new Set([...prev, ...periodSlots])];
+    });
+  }
+
+  function selectFullDay() {
+    setIsFullDay(true);
+    setSelectedTimes([]);
+  }
 
   function handleLogout() {
     localStorage.removeItem("rm_admin_token");
@@ -112,20 +148,50 @@ export default function Admin() {
   async function handleCreateBlock(e) {
     e.preventDefault();
     if (!blockDate || savingBlock) return;
+    if (!isFullDay && selectedTimes.length === 0) {
+      setError("Selecione pelo menos um horário ou a opção Dia inteiro.");
+      return;
+    }
 
     try {
       setSavingBlock(true);
       setError("");
-      const newBlock = await createBlockedSlot({
-        date: blockDate,
-        time: null, // Dia inteiro bloqueado
-        reason: blockReason.trim() || "Indisponível",
-      });
-      setBlocks((prev) => [newBlock, ...prev]);
+      const reason = blockReason.trim() || "Indisponível";
+
+      if (isFullDay) {
+        const newBlock = await createBlockedSlot({
+          date: blockDate,
+          time: null,
+          reason,
+        });
+        setBlocks((prev) => [newBlock, ...prev]);
+      } else {
+        // Ordena os horários e dispara todas as requisições em paralelo
+        const sortedTimes = [...selectedTimes].sort();
+        const results = await Promise.allSettled(
+          sortedTimes.map((time) =>
+            createBlockedSlot({ date: blockDate, time, reason })
+          )
+        );
+
+        // Adiciona na lista apenas os que foram criados com sucesso (ignora os que já estavam bloqueados)
+        const createdBlocks = results
+          .filter((r) => r.status === "fulfilled")
+          .map((r) => r.value);
+
+        if (createdBlocks.length > 0) {
+          setBlocks((prev) => [...createdBlocks, ...prev]);
+        } else {
+          setError("Os horários selecionados já estavam bloqueados.");
+        }
+      }
+
       setBlockDate("");
       setBlockReason("");
+      setIsFullDay(true);
+      setSelectedTimes([]);
     } catch (err) {
-      setError(err.message || "Erro ao bloquear data.");
+      setError(err.message || "Erro ao bloquear data/horários.");
     } finally {
       setSavingBlock(false);
     }
@@ -275,7 +341,7 @@ export default function Admin() {
         {activeTab === "bloqueios" && (
           <>
             <Card as="form" onSubmit={handleCreateBlock}>
-              <strong>Bloquear dia inteiro</strong>
+              <strong>Bloquear dia ou horário</strong>
               <FormGroup>
                 <Label htmlFor="blockDate">Data</Label>
                 <Input
@@ -288,18 +354,77 @@ export default function Admin() {
               </FormGroup>
 
               <FormGroup>
+                <Label>Período ou horários</Label>
+
+                {/* Atalhos rápidos */}
+                <ActionsRow style={{ marginBottom: "8px", flexWrap: "wrap" }}>
+                  <ActionButton
+                    type="button"
+                    $variant={isFullDay ? "confirm" : "outline"}
+                    onClick={selectFullDay}
+                  >
+                    Dia inteiro
+                  </ActionButton>
+                  <ActionButton
+                    type="button"
+                    $variant={!isFullDay && MORNING_SLOTS.every((s) => selectedTimes.includes(s)) ? "confirm" : "outline"}
+                    onClick={() => selectPeriod(MORNING_SLOTS)}
+                  >
+                    Manhã
+                  </ActionButton>
+                  <ActionButton
+                    type="button"
+                    $variant={!isFullDay && AFTERNOON_SLOTS.every((s) => selectedTimes.includes(s)) ? "confirm" : "outline"}
+                    onClick={() => selectPeriod(AFTERNOON_SLOTS)}
+                  >
+                    Tarde
+                  </ActionButton>
+                </ActionsRow>
+
+                {/* Grade de horários individuais */}
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(4, 1fr)",
+                    gap: "8px",
+                  }}
+                >
+                  {TIME_SLOTS.map((slot) => {
+                    const selected = !isFullDay && selectedTimes.includes(slot);
+                    return (
+                      <ActionButton
+                        key={slot}
+                        type="button"
+                        $variant={selected ? "confirm" : "outline"}
+                        onClick={() => toggleTime(slot)}
+                      >
+                        {slot}
+                      </ActionButton>
+                    );
+                  })}
+                </div>
+              </FormGroup>
+
+              <FormGroup>
                 <Label htmlFor="blockReason">Motivo (opcional)</Label>
                 <Input
                   id="blockReason"
                   type="text"
-                  placeholder="Ex: Viagem para Campo Maior"
+                  placeholder="Ex: Viagem ou compromisso pessoal"
                   value={blockReason}
                   onChange={(e) => setBlockReason(e.target.value)}
                 />
               </FormGroup>
 
-              <SubmitButton type="submit" disabled={savingBlock || !blockDate}>
-                {savingBlock ? "Bloqueando..." : "Bloquear Data"}
+              <SubmitButton
+                type="submit"
+                disabled={savingBlock || !blockDate || (!isFullDay && selectedTimes.length === 0)}
+              >
+                {savingBlock
+                  ? "Bloqueando..."
+                  : isFullDay
+                    ? "Bloquear Dia Inteiro"
+                    : `Bloquear ${selectedTimes.length} horário(s)`}
               </SubmitButton>
             </Card>
 
