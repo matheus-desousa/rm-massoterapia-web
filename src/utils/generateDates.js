@@ -7,7 +7,7 @@ export function generateDates(daysCount) {
     currentDate.setDate(today.getDate() + i);
 
     // Opcional: pular domingos (0 = Domingo no JS)
-    if (currentDate.getDay() === 0) continue;
+    /* if (currentDate.getDay() === 0) continue; */
 
     // Ex: "qui." -> "Qui"
     const rawWeekday = currentDate.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
