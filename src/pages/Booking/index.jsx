@@ -129,7 +129,7 @@ export default function Booking() {
                 `*Valor Total:* R$ ${finalPrice.toFixed(2).replace('.', ',')}${discountNote}\n` +
                 `*Sinal para garantir a vaga (Pix):* R$ 20,00\n` +
                 `*Restante no dia da sessão:* R$ ${remaining.toFixed(2).replace('.', ',')}\n\n` +
-                `*Chave Pix:* SEU_PIX_AQUI\n\n` +
+                `*Chave Pix:* 69.190245/0001-25\n\n` +
                 `*Cliente:* ${clientName}\n` +
                 `*WhatsApp:* ${clientPhone}` +
                 (notes.trim() ? `\n*Observações:* ${notes}` : '');
