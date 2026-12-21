@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Header from "../../components/Header/index.jsx";
 import {
@@ -27,6 +27,13 @@ import {
   Input,
   SubmitButton,
   EmptyState,
+  BlockDayHeader,
+  BlockDayTitle,
+  ReopenButton,
+  FullDayBadge,
+  SlotChipsList,
+  SlotChip,
+  BlockReasonText,
 } from "./style";
 
 const STATUS_LABEL = {
@@ -35,6 +42,14 @@ const STATUS_LABEL = {
   completed: "Concluído",
   cancelled: "Cancelado",
 };
+
+const TIME_SLOTS = [
+  "08:00", "09:00", "10:00", "11:00",
+  "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00",
+];
+
+const MORNING_SLOTS = ["08:00", "09:00", "10:00", "11:00"];
+const AFTERNOON_SLOTS = ["13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
 
 
 export default function Admin() {
@@ -49,20 +64,13 @@ export default function Admin() {
   const [blocks, setBlocks] = useState([]);
   const [loadingBlocks, setLoadingBlocks] = useState(false);
   const [blockDate, setBlockDate] = useState("");
-  const [isFullDay, setIsFullDay] = useState(true);        // <-- faltou esta linha!
-  const [selectedTimes, setSelectedTimes] = useState([]);  // <-- e garanta que esta também está!
+  const [isFullDay, setIsFullDay] = useState(true);
+  const [selectedTimes, setSelectedTimes] = useState([]);
   const [blockReason, setBlockReason] = useState("");
   const [savingBlock, setSavingBlock] = useState(false);
+  const [deletingIds, setDeletingIds] = useState([]);
 
   const [error, setError] = useState("");
-
-  const TIME_SLOTS = [
-    "08:00", "09:00", "10:00", "11:00",
-    "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00",
-  ];
-
-  const MORNING_SLOTS = ["08:00", "09:00", "10:00", "11:00"];
-  const AFTERNOON_SLOTS = ["13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
 
   function toggleTime(slot) {
     setIsFullDay(false);
@@ -198,18 +206,122 @@ export default function Admin() {
   }
 
   async function handleDeleteBlock(id) {
+    if (deletingIds.includes(id)) return;
+
     try {
+      setDeletingIds((prev) => [...prev, id]);
+      setError("");
       await deleteBlockedSlot(id);
       setBlocks((prev) => prev.filter((b) => b._id !== id));
     } catch (err) {
-      alert(err.message || "Erro ao remover bloqueio.");
+      setError(err.message || "Erro ao remover bloqueio.");
+    } finally {
+      setDeletingIds((prev) => prev.filter((item) => item !== id));
     }
+  }
+
+  async function handleDeleteDayBlocks(dayBlocks) {
+    const ids = dayBlocks.map((b) => b._id).filter((id) => !deletingIds.includes(id));
+    if (ids.length === 0) return;
+
+    try {
+      setDeletingIds((prev) => [...prev, ...ids]);
+      setError("");
+
+      const results = await Promise.allSettled(
+        ids.map((id) => deleteBlockedSlot(id).then(() => id))
+      );
+
+      const deletedIds = results
+        .filter((r) => r.status === "fulfilled")
+        .map((r) => r.value);
+
+      if (deletedIds.length > 0) {
+        setBlocks((prev) => prev.filter((b) => !deletedIds.includes(b._id)));
+      }
+
+      if (deletedIds.length < ids.length) {
+        setError("Alguns bloqueios não puderam ser removidos. Tente novamente.");
+      }
+    } finally {
+      setDeletingIds((prev) => prev.filter((item) => !ids.includes(item)));
+    }
+  }
+
+  const groupedBlocks = useMemo(() => {
+    const map = new Map();
+
+    for (const block of blocks) {
+      if (!map.has(block.date)) {
+        map.set(block.date, {
+          date: block.date,
+          fullDayBlock: null,
+          slotBlocks: [],
+          allBlocks: [],
+          reasons: [],
+        });
+      }
+
+      const group = map.get(block.date);
+      group.allBlocks.push(block);
+
+      if (block.time) {
+        group.slotBlocks.push(block);
+      } else {
+        group.fullDayBlock = block;
+      }
+
+      const cleanedReason = block.reason?.trim();
+      if (cleanedReason && !group.reasons.includes(cleanedReason)) {
+        group.reasons.push(cleanedReason);
+      }
+    }
+
+    return Array.from(map.values())
+      .map((group) => ({
+        ...group,
+        slotBlocks: [...group.slotBlocks].sort((a, b) => a.time.localeCompare(b.time)),
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [blocks]);
+
+  function getGroupSummary(group) {
+    if (group.fullDayBlock && group.slotBlocks.length === 0) {
+      return "Dia inteiro bloqueado";
+    }
+
+    const times = group.slotBlocks.map((b) => b.time);
+    const hasAllMorning = MORNING_SLOTS.every((s) => times.includes(s));
+    const hasAllAfternoon = AFTERNOON_SLOTS.every((s) => times.includes(s));
+
+    if (hasAllMorning && hasAllAfternoon) {
+      return `Todos os horários (${times.length})`;
+    }
+    if (hasAllMorning && times.length === MORNING_SLOTS.length) {
+      return `Manhã bloqueada (${times.length} horários)`;
+    }
+    if (hasAllAfternoon && times.length === AFTERNOON_SLOTS.length) {
+      return `Tarde bloqueada (${times.length} horários)`;
+    }
+
+    return `${times.length} ${times.length === 1 ? "horário bloqueado" : "horários bloqueados"}`;
   }
 
   function formatDateBR(isoDate) {
     if (!isoDate) return "";
     const [year, month, day] = isoDate.split("-");
     return `${day}/${month}/${year}`;
+  }
+
+  function formatDateWithWeekday(isoDate) {
+    if (!isoDate) return "";
+    const [year, month, day] = isoDate.split("-").map(Number);
+    const localDate = new Date(year, month - 1, day);
+    const rawWeekday = localDate
+      .toLocaleDateString("pt-BR", { weekday: "short" })
+      .replace(".", "");
+    const weekday = rawWeekday.charAt(0).toUpperCase() + rawWeekday.slice(1);
+    return `${weekday}, ${formatDateBR(isoDate)}`;
   }
 
   function cleanPhone(phone = "") {
@@ -240,7 +352,7 @@ export default function Admin() {
             $active={activeTab === "bloqueios"}
             onClick={() => setActiveTab("bloqueios")}
           >
-            Bloqueios ({blocks.length})
+            Bloqueios ({groupedBlocks.length})
           </TabButton>
         </TabsContainer>
 
@@ -430,29 +542,72 @@ export default function Admin() {
 
             {loadingBlocks ? (
               <EmptyState>Carregando bloqueios...</EmptyState>
-            ) : blocks.length === 0 ? (
+            ) : groupedBlocks.length === 0 ? (
               <EmptyState>Nenhuma data bloqueada no momento.</EmptyState>
             ) : (
-              blocks.map((block) => (
-                <Card key={block._id}>
-                  <CardHeader>
-                    <div>
-                      <strong>{formatDateBR(block.date)}</strong>
-                      <ClientMeta>
-                        {block.time ? `Horário: ${block.time}` : "Dia inteiro bloqueado"} •{" "}
-                        {block.reason || "Sem motivo"}
-                      </ClientMeta>
-                    </div>
-                    <ActionButton
-                      type="button"
-                      $variant="cancel"
-                      onClick={() => handleDeleteBlock(block._id)}
-                    >
-                      Reabrir
-                    </ActionButton>
-                  </CardHeader>
-                </Card>
-              ))
+              groupedBlocks.map((group) => {
+                const isDeletingDay = group.allBlocks.some((b) =>
+                  deletingIds.includes(b._id)
+                );
+                const reopenLabel =
+                  group.fullDayBlock && group.slotBlocks.length === 0
+                    ? "Reabrir dia"
+                    : group.allBlocks.length > 1
+                      ? "Reabrir tudo"
+                      : "Reabrir";
+
+                return (
+                  <Card key={group.date}>
+                    <BlockDayHeader>
+                      <BlockDayTitle>
+                        <strong>{formatDateWithWeekday(group.date)}</strong>
+                        {!group.fullDayBlock && (
+                          <ClientMeta>{getGroupSummary(group)}</ClientMeta>
+                        )}
+                      </BlockDayTitle>
+
+                      <ReopenButton
+                        type="button"
+                        disabled={isDeletingDay}
+                        onClick={() => handleDeleteDayBlocks(group.allBlocks)}
+                      >
+                        {isDeletingDay ? "Reabrindo..." : reopenLabel}
+                      </ReopenButton>
+                    </BlockDayHeader>
+
+                    {group.fullDayBlock && (
+                      <FullDayBadge>Dia inteiro bloqueado</FullDayBadge>
+                    )}
+
+                    {group.reasons.length > 0 && (
+                      <BlockReasonText>
+                        Motivo: {group.reasons.join(" • ")}
+                      </BlockReasonText>
+                    )}
+
+                    {group.slotBlocks.length > 0 && (
+                      <SlotChipsList>
+                        {group.slotBlocks.map((slotBlock) => {
+                          const isDeletingSlot = deletingIds.includes(slotBlock._id);
+                          return (
+                            <SlotChip
+                              key={slotBlock._id}
+                              type="button"
+                              disabled={isDeletingSlot}
+                              title={`Clique para reabrir ${slotBlock.time}${slotBlock.reason ? ` (${slotBlock.reason})` : ""}`}
+                              aria-label={`Reabrir horário ${slotBlock.time} do dia ${formatDateBR(group.date)}`}
+                              onClick={() => handleDeleteBlock(slotBlock._id)}
+                            >
+                              {slotBlock.time}
+                              <span aria-hidden="true">×</span>
+                            </SlotChip>
+                          );
+                        })}
+                      </SlotChipsList>
+                    )}
+                  </Card>
+                );
+              })
             )}
           </>
         )}

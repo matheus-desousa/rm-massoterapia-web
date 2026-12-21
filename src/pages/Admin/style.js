@@ -193,3 +193,100 @@ export const EmptyState = styled.p`
   font-size: 0.9rem;
   padding: 24px 0;
 `;
+
+export const BlockDayHeader = styled.div`
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+`;
+
+export const BlockDayTitle = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font-size: 0.98rem;
+    color: #232f25;
+  }
+`;
+
+export const ReopenButton = styled.button`
+  padding: 7px 12px;
+  border: none;
+  border-radius: 8px;
+  background: #f8e6e6;
+  color: #9e2a2b;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: #f2d5d5;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+`;
+
+export const FullDayBadge = styled.span`
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fdf4e3;
+  color: #8a5a12;
+  font-size: 0.78rem;
+  font-weight: 600;
+`;
+
+export const SlotChipsList = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+`;
+
+export const SlotChip = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid #d6cbb8;
+  background: #faf8f3;
+  color: #232f25;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+
+  span {
+    font-size: 0.95rem;
+    line-height: 1;
+    color: #9e2a2b;
+  }
+
+  &:hover:not(:disabled) {
+    background: #fbeaea;
+    border-color: #e2b8b8;
+    color: #9e2a2b;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+`;
+
+export const BlockReasonText = styled.p`
+  font-size: 0.83rem;
+  color: #6b6356;
+  line-height: 1.35;
+`;
