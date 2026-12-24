@@ -163,11 +163,46 @@ export const Label = styled.label`
 `;
 
 export const Input = styled.input`
+  width: 100%;
+  min-width: 0;
   padding: 10px 12px;
   border: 1px solid #d6cbb8;
   border-radius: 8px;
   font-size: 0.95rem;
   background: #faf8f3;
+`;
+
+export const PeriodShortcutsGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+`;
+
+export const TimeSlotsGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+
+  @media (max-width: 360px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+`;
+
+export const TimeSlotButton = styled.button`
+  width: 100%;
+  min-width: 0;
+  padding: 9px 6px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid ${({ $selected }) => ($selected ? "#232f25" : "#d6cbb8")};
+  background: ${({ $selected }) => ($selected ? "#232f25" : "#faf8f3")};
+  color: ${({ $selected }) => ($selected ? "#ffffff" : "#232f25")};
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 `;
 
 export const SubmitButton = styled.button`

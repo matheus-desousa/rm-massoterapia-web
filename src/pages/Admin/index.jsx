@@ -25,6 +25,9 @@ import {
   FormGroup,
   Label,
   Input,
+  PeriodShortcutsGrid,
+  TimeSlotsGrid,
+  TimeSlotButton,
   SubmitButton,
   EmptyState,
   BlockDayHeader,
@@ -469,52 +472,46 @@ export default function Admin() {
                 <Label>Período ou horários</Label>
 
                 {/* Atalhos rápidos */}
-                <ActionsRow style={{ marginBottom: "8px", flexWrap: "wrap" }}>
-                  <ActionButton
+                <PeriodShortcutsGrid>
+                  <TimeSlotButton
                     type="button"
-                    $variant={isFullDay ? "confirm" : "outline"}
+                    $selected={isFullDay}
                     onClick={selectFullDay}
                   >
                     Dia inteiro
-                  </ActionButton>
-                  <ActionButton
+                  </TimeSlotButton>
+                  <TimeSlotButton
                     type="button"
-                    $variant={!isFullDay && MORNING_SLOTS.every((s) => selectedTimes.includes(s)) ? "confirm" : "outline"}
+                    $selected={!isFullDay && MORNING_SLOTS.every((s) => selectedTimes.includes(s))}
                     onClick={() => selectPeriod(MORNING_SLOTS)}
                   >
                     Manhã
-                  </ActionButton>
-                  <ActionButton
+                  </TimeSlotButton>
+                  <TimeSlotButton
                     type="button"
-                    $variant={!isFullDay && AFTERNOON_SLOTS.every((s) => selectedTimes.includes(s)) ? "confirm" : "outline"}
+                    $selected={!isFullDay && AFTERNOON_SLOTS.every((s) => selectedTimes.includes(s))}
                     onClick={() => selectPeriod(AFTERNOON_SLOTS)}
                   >
                     Tarde
-                  </ActionButton>
-                </ActionsRow>
+                  </TimeSlotButton>
+                </PeriodShortcutsGrid>
 
                 {/* Grade de horários individuais */}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(4, 1fr)",
-                    gap: "8px",
-                  }}
-                >
+                <TimeSlotsGrid>
                   {TIME_SLOTS.map((slot) => {
                     const selected = !isFullDay && selectedTimes.includes(slot);
                     return (
-                      <ActionButton
+                      <TimeSlotButton
                         key={slot}
                         type="button"
-                        $variant={selected ? "confirm" : "outline"}
+                        $selected={selected}
                         onClick={() => toggleTime(slot)}
                       >
                         {slot}
-                      </ActionButton>
+                      </TimeSlotButton>
                     );
                   })}
-                </div>
+                </TimeSlotsGrid>
               </FormGroup>
 
               <FormGroup>
